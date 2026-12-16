@@ -53,6 +53,7 @@ You can add cables, landing points, internet exchanges or any other layer:
 
 - **Formats:** GeoJSON (`.geojson`, `.json`) or shapefile (`.shp`). Keep a shapefile's `.dbf`, `.prj` and `.shx` files next to it.
 - **Coordinates:** longitude and latitude (WGS 84). Projected shapefiles are refused.
+- **Choose what goes on top:** with two or more layers ticked, the Layers tab starts with a list of them. Use ↑ and ↓ to move a layer; the first one is drawn on top. The order is saved.
 - **Click a cable or point** to see its details. Click empty space to select the country.
 
 To keep your layers somewhere else, change **Cartography folder (computer)** in the settings. iOS and Android use **Cartography folder (iOS / Android)**, which must be a folder inside the vault. Copy the `countries` folder there too, because the map needs it.

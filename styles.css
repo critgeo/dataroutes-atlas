@@ -179,3 +179,8 @@
   --dra-font-smaller: calc(var(--font-ui-smaller) * var(--dra-text-scale));
 }
 .dra-tabs button { height: auto; min-height: var(--input-height); }
+
+/* Stacking order of the active layers. */
+.dra-order:not(:empty) { padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--background-modifier-border); }
+.dra-pane .dra-order-btn { flex: 0 0 auto; height: auto; padding: 1px 7px; font-size: var(--dra-font-small); }
+.is-mobile .dra-pane .dra-order-btn { padding: 6px 12px; }

@@ -1317,7 +1317,7 @@ if (!obsidian) {
     /** Open the popup of the overlay feature nearest to a click; false if none is close enough. */
     openNearest(e) {
       const layers = [];
-      for (const st of this.layerState.values()) {
+      for (const st of this.orderedLayers()) { // bottom first: on a tie the upper layer wins
         if (st.layer && this.map.hasLayer(st.layer)) layers.push({ layer: st.layer, owner: st.entry.name });
       }
       const hit = pickNearest(this.L, layers, e.layerPoint, 6);
@@ -1369,33 +1369,77 @@ if (!obsidian) {
 
     async toggleLayer(st, on) {
       op('toggleLayer ' + st.entry.rel + ' ' + on);
-      const active = new Set(this.plugin.settings.activeLayers);
-      if (!on) {
-        if (st.layer && this.map.hasLayer(st.layer)) this.map.removeLayer(st.layer);
-        active.delete(st.entry.rel);
+      const rel = st.entry.rel, s = this.plugin.settings;
+      const drop = () => { s.activeLayers = s.activeLayers.filter(r => r !== rel); };
+      if (on) {
+        if (!s.activeLayers.includes(rel)) s.activeLayers = [...s.activeLayers, rel]; // a newly ticked layer goes on top
       } else {
-        active.add(st.entry.rel);
-        if (!st.layer) {
-          st.statusEl.setText('loading…');
-          try {
-            const fc = await this.plugin.readLayer(st.entry.abs, st.entry.kind);
-            st.layer = this.makeLayer(st.entry, fc);
-            const n = fc.features.length;
-            st.statusEl.setText(n.toLocaleString());
-          } catch (e) {
-            st.statusEl.setText('error: ' + e.message);
-            st.statusEl.addClass('dra-error');
-            st.checkbox.checked = false;
-            active.delete(st.entry.rel);
-            this.plugin.settings.activeLayers = [...active];
-            await this.plugin.saveSettings();
-            return;
-          }
-        }
-        if (st.checkbox.checked && this.map && !this.map.hasLayer(st.layer)) st.layer.addTo(this.map);
+        drop();
+        if (st.layer && this.map.hasLayer(st.layer)) this.map.removeLayer(st.layer);
       }
-      this.plugin.settings.activeLayers = [...active];
+      this.renderOrder();
+      if (on && !st.layer) {
+        st.statusEl.setText('loading…');
+        try {
+          const fc = await this.plugin.readLayer(st.entry.abs, st.entry.kind);
+          if (!st.layer) st.layer = this.makeLayer(st.entry, fc);
+          st.statusEl.setText(fc.features.length.toLocaleString());
+        } catch (e) {
+          st.statusEl.setText('error: ' + e.message);
+          st.statusEl.addClass('dra-error');
+          st.checkbox.checked = false;
+          drop();
+          this.renderOrder();
+        }
+      }
+      if (on && st.layer && st.checkbox.checked && this.map && !this.map.hasLayer(st.layer)) {
+        st.layer.addTo(this.map);
+        this.applyOrder(); // layers finish loading in any order
+      }
       await this.plugin.saveSettings();
+    }
+
+    /* ---- stacking order: settings.activeLayers runs from bottom to top ---- */
+
+    /** Active layers that exist on this device, bottom first. */
+    orderedLayers() {
+      return this.plugin.settings.activeLayers.map(r => this.layerState.get(r)).filter(Boolean);
+    }
+
+    applyOrder() {
+      for (const st of this.orderedLayers()) {
+        if (st.layer && this.map && this.map.hasLayer(st.layer)) st.layer.bringToFront();
+      }
+    }
+
+    /** Move a layer one step up (+1) or down (-1) in the stack. */
+    moveLayer(rel, step) {
+      const visible = this.orderedLayers().map(st => st.entry.rel);
+      const other = visible[visible.indexOf(rel) + step];
+      if (!visible.includes(rel) || !other) return;
+      this.plugin.settings.activeLayers = this.plugin.settings.activeLayers.map(r => (r === rel ? other : r === other ? rel : r));
+      this.applyOrder();
+      this.renderOrder();
+      this.plugin.saveSettings();
+    }
+
+    renderOrder() {
+      const el = this.orderEl;
+      if (!el) return;
+      el.empty();
+      const list = this.orderedLayers().reverse(); // top of the list = top of the map
+      if (list.length < 2) return;
+      el.createEl('h5', { text: 'Order on the map (top first)' });
+      list.forEach((st, i) => {
+        const row = el.createDiv('dra-layer');
+        row.createSpan({ cls: 'dra-swatch' }).style.background = st.entry.color;
+        row.createSpan({ cls: 'dra-layer-name', text: st.entry.name, attr: { title: st.entry.rel } });
+        for (const [label, step, off] of [['↑', 1, i === 0], ['↓', -1, i === list.length - 1]]) {
+          const b = row.createEl('button', { cls: 'dra-order-btn', text: label, attr: { 'aria-label': step > 0 ? 'Move up' : 'Move down' } });
+          b.disabled = off;
+          b.onclick = () => this.moveLayer(st.entry.rel, step);
+        }
+      });
     }
 
     /* ---- side panel: layers ---- */
@@ -1407,6 +1451,7 @@ if (!obsidian) {
         el.createDiv({ cls: 'dra-error', text: this.catalogue.error });
         return;
       }
+      this.orderEl = el.createDiv('dra-order');
       const groups = new Map();
       for (const e of this.catalogue.entries) {
         if (e.rel === this.plugin.settings.baseLayer) continue;
@@ -1434,6 +1479,7 @@ if (!obsidian) {
       }
       const foot = el.createDiv('dra-foot');
       foot.setText(`${this.catalogue.entries.length} files in ${this.catalogue.root}`);
+      this.renderOrder();
     }
 
     /* ---- side panel: country ---- */
