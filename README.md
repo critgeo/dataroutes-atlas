@@ -55,7 +55,7 @@ You can add cables, landing points, internet exchanges or any other layer:
 - **Coordinates:** longitude and latitude (WGS 84). Projected shapefiles are refused.
 - **Click a cable or point** to see its details. Click empty space to select the country.
 
-To keep your layers somewhere else, change **Cartography folder** in the settings. Copy the `countries` folder there too, because the map needs it.
+To keep your layers somewhere else, change **Cartography folder (computer)** in the settings. Phones and tablets, including Android, use **Cartography folder (phone / tablet)**, which must be a folder inside the vault. Copy the `countries` folder there too, because the map needs it.
 
 ## Updating
 
@@ -65,11 +65,11 @@ Replace the plugin files with those from the new release. Save your `maps` folde
 
 | Problem | Try this |
 |---|---|
-| "Folder not found" or "base layer not found" | Check that the plugin folder is called `dataroutes-atlas` and contains `maps/countries`. If your vault's settings folder is not `.obsidian`, correct the path in **Cartography folder**. |
+| "Folder not found" or "base layer not found" | Check that the plugin folder is called `dataroutes-atlas` and contains `maps/countries`. If your vault's settings folder is not `.obsidian`, correct the path in both **Cartography folder** settings. |
 | No country is shaded | Check that your notes contain ASNs and that "Vault folder to index" is empty or correct. Then run **Rebuild vault ASN index** from the command palette. |
 | Registry data looks old | Run **Refresh registry data** from the command palette. |
 
-Developed and used on a Mac. Windows and Linux have not been tested.
+Developed and used on a Mac. Also used on an iPad. Windows, Linux and Android have not been tested.
 
 ## Privacy
 
