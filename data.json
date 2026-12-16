@@ -1,0 +1,7 @@
+{
+  "cartoRoot": ".obsidian/plugins/dataroutes-atlas/maps",
+  "cartoRootMobile": ".obsidian/plugins/dataroutes-atlas/maps",
+  "baseLayer": "countries/ne_50m_admin_0_countries.shp",
+  "activeLayers": [],
+  "vaultFolder": ""
+}

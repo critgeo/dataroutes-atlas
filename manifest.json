@@ -1,0 +1,9 @@
+{
+  "id": "dataroutes-atlas",
+  "name": "Dataroutes Atlas",
+  "version": "0.2.10",
+  "minAppVersion": "1.5.0",
+  "description": "Map dashboard: cartography layers, vault ASNs by registry country, recent notes, recent Zotero items and live notebooks. Works on the iPad with layers stored in the vault.",
+  "author": "local",
+  "isDesktopOnly": false
+}
