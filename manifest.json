@@ -3,7 +3,7 @@
   "name": "Dataroutes Atlas",
   "version": "0.2.11",
   "minAppVersion": "1.5.0",
-  "description": "Map dashboard: cartography layers, vault ASNs by registry country, recent notes, recent Zotero items and live notebooks. Works on phones and tablets with layers stored in the vault.",
+  "description": "Map dashboard: cartography layers, vault ASNs by registry country, recent notes, recent Zotero items and live notebooks. Works on iOS and Android with layers stored in the vault.",
   "author": "local",
   "isDesktopOnly": false
 }

@@ -55,7 +55,7 @@ You can add cables, landing points, internet exchanges or any other layer:
 - **Coordinates:** longitude and latitude (WGS 84). Projected shapefiles are refused.
 - **Click a cable or point** to see its details. Click empty space to select the country.
 
-To keep your layers somewhere else, change **Cartography folder (computer)** in the settings. Phones and tablets, including Android, use **Cartography folder (phone / tablet)**, which must be a folder inside the vault. Copy the `countries` folder there too, because the map needs it.
+To keep your layers somewhere else, change **Cartography folder (computer)** in the settings. iOS and Android use **Cartography folder (iOS / Android)**, which must be a folder inside the vault. Copy the `countries` folder there too, because the map needs it.
 
 ## Updating
 

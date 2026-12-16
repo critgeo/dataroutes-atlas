@@ -1681,8 +1681,8 @@ if (!obsidian) {
       new Setting(containerEl).setName('Cartography folder (computer)')
         .setDesc('Read in place; every .geojson, .json and .shp below it becomes a layer. An absolute path, a ~/ path, or a folder inside the vault. Reopen the atlas after changing.' + (IS_MOBILE ? ' Not used on this device.' : ''))
         .addText(t => t.setValue(s.cartoRoot).onChange(v => { s.cartoRoot = v.trim(); save(); }));
-      new Setting(containerEl).setName('Cartography folder (phone / tablet)')
-        .setDesc('A folder inside the vault, e.g. "Cartography". On phones and tablets the plugin reads only files inside the vault, so the layers used there must be copied into it, with the same subfolders as on the computer.' + (IS_MOBILE ? '' : ' Not used on this device.'))
+      new Setting(containerEl).setName('Cartography folder (iOS / Android)')
+        .setDesc('A folder inside the vault, e.g. "Cartography". On iOS and Android the plugin reads only files inside the vault, so the layers used there must be copied into it, with the same subfolders as on the computer.' + (IS_MOBILE ? '' : ' Not used on this device.'))
         .addText(t => t.setValue(s.cartoRootMobile).onChange(v => { s.cartoRootMobile = v.trim().replace(/^\/+|\/+$/g, ''); save(); }));
       new Setting(containerEl).setName('Skipped subfolders')
         .setDesc('Comma-separated folder names to leave out of the layer list.')
@@ -1704,7 +1704,7 @@ if (!obsidian) {
 
       containerEl.createEl('h3', { text: 'Zotero web API' });
       containerEl.createEl('p', { cls: 'setting-item-description', text:
-        'Used on phones and tablets, and on a computer when Zotero desktop isn\'t running. Only item metadata is read; PDFs stay where they are (WebDAV). Create a read-only key at zotero.org/settings/keys, where your user ID is also shown.' });
+        'Used on iOS and Android, and on a computer when Zotero desktop isn\'t running. Only item metadata is read; PDFs stay where they are (WebDAV). Create a read-only key at zotero.org/settings/keys, where your user ID is also shown.' });
       new Setting(containerEl).setName('Zotero user ID')
         .setDesc('The number shown as "Your user ID for use in API calls".')
         .addText(t => t.setPlaceholder('1234567').setValue(s.zoteroUserId)
