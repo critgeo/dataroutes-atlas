@@ -27,7 +27,7 @@ The country map is included, so there is nothing to set up for the map.
 | Live notebooks | Notes whose properties include `type: notebook` and `status: LIVE`. |
 | Recent files | Recent Google Drive files. Needs your own Google client ID, so you can ignore it. |
 
-Drag the dividers between panels to resize them, and double-click a divider to reset it. Pinch on the trackpad over a panel to change its text size, or over the map to zoom.
+Drag the dividers between panels to resize them, and double-click a divider to reset it. Pinch or scroll over the map to zoom. On a tablet, pinch over a panel to change its text size; with an iPad trackpad, hold Cmd or Ctrl and scroll instead.
 
 ## How it works
 

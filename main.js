@@ -467,6 +467,61 @@ if (!obsidian) {
   const IS_PHONE = !!(Platform && Platform.isPhone);
   const LAYOUT_KEY = IS_MOBILE ? 'mobile' : 'desktop';
 
+  // Map zoom levels per unit of wheel travel; higher is faster.
+  const MAP_PINCH_SPEED = 0.045, MAP_SCROLL_SPEED = 0.012;
+
+  /** Continuous wheel and trackpad-pinch zoom around the pointer. Leaflet's own handler moves one snap per
+   *  debounce, which caps a pinch. While zooming, layers are only scaled (as in Leaflet's touch zoom);
+   *  they are redrawn once at the end. */
+  function attachWheelZoom(map) {
+    const el = map.getContainer();
+    let zoom = null, at, point, frame = 0, timer = 0;
+    const centerFor = z => map.unproject(map.project(at, z).subtract(point.subtract(map.getSize().divideBy(2))), z);
+    const draw = () => {
+      frame = 0;
+      if (zoom !== null) map._move(centerFor(zoom), zoom, { pinch: true, round: false });
+    };
+    const finish = () => {
+      if (zoom === null) return;
+      cancelAnimationFrame(frame);
+      frame = 0;
+      const z = map._limitZoom(zoom);
+      zoom = null;
+      map._resetView(centerFor(z), z);
+    };
+    const onWheel = e => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (!e.deltaY) return;
+      const fresh = zoom === null;
+      if (fresh) {
+        map._stop();
+        zoom = map.getZoom();
+        map._moveStart(true, false);
+      }
+      const p = map.mouseEventToContainerPoint(e);
+      if (fresh || !p.equals(point)) { // keep the anchor while the pointer is still, or rounding adds up
+        point = p;
+        at = map.containerPointToLatLng(p);
+      }
+      const px = e.deltaY * (e.deltaMode === 1 ? 20 : e.deltaMode === 2 ? 60 : 1);
+      const step = Math.max(-1, Math.min(1, -px * (e.ctrlKey && !Number.isInteger(e.deltaY) ? MAP_PINCH_SPEED : MAP_SCROLL_SPEED)));
+      zoom = Math.max(map.getMinZoom(), Math.min(map.getMaxZoom(), zoom + step));
+      if (!frame) frame = requestAnimationFrame(draw);
+      clearTimeout(timer);
+      timer = setTimeout(finish, 120);
+    };
+    el.addEventListener('wheel', onWheel, { passive: false });
+    el.addEventListener('pointerdown', finish, { capture: true }); // settle before a drag or click
+    map.on('unload', () => {
+      clearTimeout(timer);
+      cancelAnimationFrame(frame);
+      zoom = null;
+      el.removeEventListener('wheel', onWheel);
+      el.removeEventListener('pointerdown', finish, { capture: true });
+    });
+  }
+
   class DataroutesAtlasPlugin extends Plugin {
     async onload() {
       const adapter = this.app.vault.adapter;
@@ -1109,7 +1164,8 @@ if (!obsidian) {
 
     /* ---- text zoom ---- */
 
-    /** Trackpad pinch (Chromium reports it as ctrl+wheel) over the panels resizes their text; over the map, Leaflet zooms. */
+    /** A pinch over the panels resizes their text; over the map it zooms. Tablets only. Chromium reports a trackpad pinch as
+     *  ctrl+wheel, WebKit (iPad) as gesture events, Android a finger pinch as plain touches. */
     initTextZoom(root) {
       const sizes = this.layoutSizes();
       let scale = Number(sizes.text) || 1;
@@ -1118,15 +1174,68 @@ if (!obsidian) {
         this.layoutSizes().text = Math.round(scale * 1000) / 1000;
         this.plugin.saveSettings();
       }, 600, true);
-      apply();
-      this.registerDomEvent(root, 'wheel', e => {
-        if (!e.ctrlKey || this.mapEl.contains(e.target)) return;
-        e.preventDefault();
-        const d = Math.max(-10, Math.min(10, e.deltaY)); // a mouse wheel notch is ~100
-        scale = Math.max(0.7, Math.min(2.5, scale * Math.exp(-d * 0.01)));
+      const setScale = v => {
+        scale = Math.max(0.7, Math.min(2.5, v));
         apply();
         save();
+      };
+      apply();
+      if (!IS_MOBILE) return; // on computers the panels keep their saved size; only the map zooms
+      // iPadOS keeps trackpad pinches to itself, so there Cmd or Ctrl + scroll does the job;
+      // its wheel events may lack the modifier, hence the key tracking.
+      let held = false;
+      const key = e => { held = e.metaKey || e.ctrlKey; };
+      this.registerDomEvent(document, 'keydown', key, { capture: true });
+      this.registerDomEvent(document, 'keyup', key, { capture: true });
+      this.registerDomEvent(window, 'blur', () => { held = false; });
+      this.registerDomEvent(root, 'wheel', e => {
+        if (!(e.ctrlKey || held) || this.mapEl.contains(e.target)) return;
+        e.preventDefault();
+        const d = Math.max(-10, Math.min(10, e.deltaY)); // a mouse wheel notch is ~100
+        setScale(scale * Math.exp(-d * 0.004));
       }, { passive: false });
+
+      const opts = { passive: false, capture: true };
+      let fingers = 0, pinch = null;
+      const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) || 1;
+      const webkit = 'ongesturestart' in window || typeof window.GestureEvent !== 'undefined';
+      const take = e => { if (e.cancelable) e.preventDefault(); e.stopPropagation(); };
+      const count = e => {
+        fingers = e.touches.length;
+        if (webkit) return;
+        pinch = fingers === 2 && !this.mapEl.contains(e.target) ? { scale, dist: dist(e.touches) } : null;
+      };
+      for (const t of ['touchstart', 'touchend', 'touchcancel']) this.registerDomEvent(root, t, count, opts);
+      if (!webkit) {
+        this.registerDomEvent(root, 'touchmove', e => {
+          if (!pinch || e.touches.length !== 2) return;
+          take(e);
+          setScale(pinch.scale * dist(e.touches) / pinch.dist);
+        }, opts);
+        return;
+      }
+      this.registerDomEvent(root, 'gesturestart', e => {
+        const onMap = this.mapEl.contains(e.target);
+        if (onMap && (fingers || !this.map)) return; // Leaflet handles fingers on the map itself
+        take(e);
+        pinch = { scale };
+        if (onMap) {
+          const r = this.mapEl.getBoundingClientRect();
+          pinch.zoom = this.map.getZoom();
+          pinch.at = this.map.containerPointToLatLng([e.clientX - r.left, e.clientY - r.top]);
+        }
+        dlog(`pinch on ${onMap ? 'map' : 'panel'}, fingers: ${fingers}`);
+      }, opts);
+      this.registerDomEvent(root, 'gesturechange', e => {
+        if (!pinch || !(e.scale > 0)) return;
+        take(e);
+        if (pinch.at) {
+          const snap = this.map.options.zoomSnap || 1;
+          const z = Math.round((pinch.zoom + Math.log2(e.scale)) / snap) * snap;
+          if (z !== this.map.getZoom()) this.map.setZoomAround(pinch.at, z, { animate: false });
+        } else setScale(pinch.scale * e.scale);
+      }, opts);
+      this.registerDomEvent(root, 'gestureend', e => { if (pinch) { take(e); pinch = null; } }, opts);
     }
 
     /* ---- resizable panels ---- */
@@ -1251,7 +1360,9 @@ if (!obsidian) {
       this.map = L.map(this.mapEl, {
         preferCanvas: true, worldCopyJump: true, minZoom: 1, maxZoom: 12,
         zoomSnap: 0.25, attributionControl: false,
+        scrollWheelZoom: IS_MOBILE, // computers use attachWheelZoom
       }).setView(v ? [v.lat, v.lng] : [30, 20], v ? v.zoom : 2);
+      if (!IS_MOBILE) attachWheelZoom(this.map);
       this.canvas = L.canvas({ padding: 0.5, tolerance: 3 });
       const save = debounce(() => {
         if (!this.map) return;
